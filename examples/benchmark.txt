@@ -1,0 +1,7 @@
+1000 --ansi median ms 2.743131
+1000 --ppm median ms 5.581059
+10000 --ansi median ms 3.15781
+10000 --ppm median ms 6.080182
+100000 --ansi median ms 8.558679
+100000 --ppm median ms 10.441721
+Histogram, invalid input and terminal/image parity passed
