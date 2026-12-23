@@ -27,14 +27,18 @@ def check(stamps):
         image = run(data, "--ppm", *theme)
         assert image.startswith(HEADER) and len(image) == len(HEADER) + 416 * 136 * 3
         rgb = image[len(HEADER):]
-        lines = run(data, "--ansi", *theme).decode().splitlines()
-        assert len(lines) == 34
-        for row, line in enumerate(lines):
-            colors = re.findall(r"\x1b\[(?:38|48);2;(\d+);(\d+);(\d+)m", line)
-            assert len(colors) == 208 and line.count("▀") == 104
-            for i, color in enumerate(colors):
-                pos = ((row * 4 + 2 * (i % 2)) * 416 + 3 + 4 * (i // 2)) * 3
-                assert bytes(map(int, color)) == rgb[pos:pos + 3]
+        for mode, width in (("--ansi", 104), ("--wide", 208)):
+            lines = run(data, mode, *theme).decode().splitlines()
+            assert width * 136 == len(lines) * 2 * 416
+            step = 416 // width
+            for row, line in enumerate(lines):
+                colors = re.findall(r"\x1b\[(?:38|48);2;(\d+);(\d+);(\d+)m", line)
+                assert len(colors) == 2 * width and line.count("▀") == width
+                for i, color in enumerate(colors):
+                    x = (i // 2 + 1) * step - 1
+                    y = (2 * row + i % 2 + 1) * step - 1
+                    pos = (416 * y + x) * 3
+                    assert bytes(map(int, color)) == rgb[pos:pos + 3]
     return data
 
 
@@ -45,7 +49,7 @@ assert subprocess.run(["./dusk", str(END)], input=b"oops", capture_output=True).
 for n in (1000, 10000, 100000):
     data = check([rng.randrange(START - WEEK, END + WEEK) for _ in range(n)])
     if "--bench" in sys.argv:
-        for mode in ("--ansi", "--ppm"):
+        for mode in ("--ansi", "--wide", "--ppm"):
             samples = []
             for _ in range(31):
                 start = time.perf_counter_ns()

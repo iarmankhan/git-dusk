@@ -34,7 +34,7 @@ priv fn history(mut weeks: Vec<u64>, end: u64) -> bool needs { std.sys.Stdio } f
 priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
     let args = std.os.args()
     if args.len() == 0 || args.len() > 3 {
-        std.sys.Stdio.eprintln("Usage: dusk END_EPOCH [--counts | --ppm | --ansi] [lagoon | ember] < timestamps")
+        std.sys.Stdio.eprintln("Usage: dusk END_EPOCH [--counts | --ppm | --ansi | --wide] [lagoon | ember] < timestamps")
         return 2
     }
     let end = try { std.num.parse_u64(args[0])? } catch { std.Malformed { .. } => 0u64, std.Overflow { .. } => 0u64, }
@@ -44,8 +44,8 @@ priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError
         std.sys.Stdio.eprintln("Unknown palette")
         return 2
     }
-    if end == 0 || (mode != "" && mode != "--ansi" && mode != "--counts" && mode != "--ppm") {
-        std.sys.Stdio.eprintln("Usage: dusk END_EPOCH [--counts | --ppm | --ansi] [lagoon | ember] < timestamps")
+    if end == 0 || (mode != "" && mode != "--ansi" && mode != "--wide" && mode != "--counts" && mode != "--ppm") {
+        std.sys.Stdio.eprintln("Usage: dusk END_EPOCH [--counts | --ppm | --ansi | --wide] [lagoon | ember] < timestamps")
         return 2
     }
     let weeks: Vec<u64> = []
@@ -62,7 +62,7 @@ priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError
         }
         out.push_byte(10)
     } else {
-        render(weeks, mode == "--ppm", theme, mut out)
+        render(weeks, mode, theme, mut out)
     }
     std.sys.Stdio.write_out(out)?
     0
@@ -170,28 +170,31 @@ priv fn paint(color: u64, ppm: bool, theme: str, mut out: std.bytes.Bytes) {
     }
 }
 
-priv fn render(weeks: Vec<u64>, ppm: bool, theme: str, mut out: std.bytes.Bytes) {
+priv fn render(weeks: Vec<u64>, mode: str, theme: str, mut out: std.bytes.Bytes) {
     let peak: u64 = 1
     for count in weeks { if count > peak { peak = count } }
     let heights: Vec<u64> = []
     for count in weeks { heights.push(if count == 0 { 0 } else { 5 + count * 71 / peak }) }
+    let ppm = mode == "--ppm"
     if ppm { out.push_str("P6\n416 136\n255\n") }
-    let step = if ppm { 1u64 } else { 4u64 }
-    let y: u64 = 0
+    let step = if ppm { 1u64 } else if mode == "--wide" { 2u64 } else { 4u64 }
+    // Each half block represents two vertically adjacent square samples.
+    let rows = if ppm { 1u64 } else { 2u64 }
+    let y = step - 1
     while y < 136 {
-        let x: u64 = if ppm { 0 } else { 3 }
+        let x = step - 1
         while x < 416 {
             if !ppm { out.push_str("\x1b[38;2;") }
             paint(pixel(x, y, heights), ppm, theme, mut out)
             if !ppm {
                 out.push_str("\x1b[48;2;")
-                paint(pixel(x, y + 2, heights), ppm, theme, mut out)
+                paint(pixel(x, y + step, heights), ppm, theme, mut out)
                 out.push_str("▀")
             }
             x += step
         }
         if !ppm { out.push_str("\x1b[0m\n") }
-        y += step
+        y += rows * step
     }
 }
 test "weeks include their start and exclude their end" {

@@ -1,7 +1,10 @@
-1000 --ansi median ms 2.743131
-1000 --ppm median ms 5.581059
-10000 --ansi median ms 3.15781
-10000 --ppm median ms 6.080182
-100000 --ansi median ms 8.558679
-100000 --ppm median ms 10.441721
+1000 --ansi median ms 2.721417
+1000 --wide median ms 4.183406
+1000 --ppm median ms 5.956194
+10000 --ansi median ms 4.331495
+10000 --wide median ms 5.397834
+10000 --ppm median ms 6.071594
+100000 --ansi median ms 6.676675
+100000 --wide median ms 8.336793
+100000 --ppm median ms 11.646004
 Histogram, invalid input and terminal/image parity passed

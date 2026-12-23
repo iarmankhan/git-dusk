@@ -18,7 +18,7 @@ git dusk --ppm > skyline.ppm
 git dusk --counts
 ```
 
-Run inside any Git repository with Bash and a truecolor terminal at least 104 columns wide. The default view samples the 416 × 136 pixel image into 104 × 34 terminal cells. PPM is a lossless image you can convert with `magick skyline.ppm skyline.png`. Counts are a single CSV row.
+Run inside any Git repository with Bash and a truecolor terminal at least 104 columns wide. The default view samples the 416 × 136 pixel image into 104 × 17 terminal cells. Use `git dusk --wide` for 208 × 34 cells, or `git dusk --wide lagoon` to choose a palette. Both views assume a cell twice as tall as it is wide. PPM is a lossless image you can convert with `magick skyline.ppm skyline.png`. Counts are a single CSV row.
 
 The wrapper streams committer timestamps from `git log --format=%ct HEAD`, including merges. It uses only reachable history available locally. Shallow clones can omit older weeks. The window ends at the current Unix second (exclusive). Set `DUSK_END=1797811200` for the 52 seven-day periods ending at midnight UTC on December 21, 2026. For a fixed revision, pipe `git log --format=%ct REV` to `dusk 1797811200 --ppm`. No network access is needed.
 
