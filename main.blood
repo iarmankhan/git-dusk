@@ -1,0 +1,195 @@
+namespace dusk
+
+priv fn record(mut weeks: Vec<u64>, end: u64, stamp: u64) {
+    if stamp < end {
+        let age = (end - 1 - stamp) / 604800
+        if age < 52 { weeks[51 - age] += 1 }
+    }
+}
+
+priv fn history(mut weeks: Vec<u64>, end: u64) -> bool needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let buf = std.bytes.Bytes.new()
+    let stamp: u64 = 0
+    let digits: u64 = 0
+    loop {
+        buf.clear()
+        if std.sys.Stdio.read_in(mut buf)? == 0 { break }
+        for b in buf.view_of() {
+            if b == 10 {
+                if digits == 0 { return false }
+                record(mut weeks, end, stamp)
+                stamp = 0
+                digits = 0
+            } else {
+                if b < 48 || b > 57 || digits >= 12 { return false }
+                stamp = stamp * 10 + b.to_u64() - 48
+                digits += 1
+            }
+        }
+    }
+    if digits > 0 { record(mut weeks, end, stamp) }
+    true
+}
+
+priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() == 0 || args.len() > 2 {
+        std.sys.Stdio.eprintln("Usage: dusk END_EPOCH [--counts | --ppm] < timestamps")
+        return 2
+    }
+    let end = try { std.num.parse_u64(args[0])? } catch { std.Malformed { .. } => 0u64, std.Overflow { .. } => 0u64, }
+    let mode = if args.len() == 2 { args[1] } else { "" }
+    if end == 0 || (mode != "" && mode != "--counts" && mode != "--ppm") {
+        std.sys.Stdio.eprintln("Usage: dusk END_EPOCH [--counts | --ppm] < timestamps")
+        return 2
+    }
+    let weeks: Vec<u64> = []
+    for i in 0..52 { weeks.push(0) }
+    if !history(mut weeks, end)? {
+        std.sys.Stdio.eprintln("Expected one Unix timestamp per line")
+        return 1
+    }
+    let out = std.bytes.Bytes.new()
+    if mode == "--counts" {
+        for i in 0..52 {
+            if i > 0 { out.push_byte(',') }
+            out.push_u64(weeks[i])
+        }
+        out.push_byte(10)
+    } else {
+        render(weeks, mode == "--ppm", mut out)
+    }
+    std.sys.Stdio.write_out(out)?
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try { run()? } catch {
+            std.sys.IoError { .. } => 1,
+        }
+    }
+}
+
+priv fn noise(x: u64, y: u64) -> u64 {
+    let n = (x * 719 + y * 307 + 137) % 65521
+    (n * n * 15731 + n * 789221) % 65521
+}
+
+priv fn mix(a: u64, b: u64, t: u64, length: u64) -> u64 {
+    let s = length - t
+    let r = ((a / 65536) * s + (b / 65536) * t) / length
+    let g = ((a / 256 % 256) * s + (b / 256 % 256) * t) / length
+    let blue = ((a % 256) * s + (b % 256) * t) / length
+    r * 65536 + g * 256 + blue
+}
+
+priv fn sky(x: u64, y: u64) -> u64 {
+    let dx = if x > 302 { x - 302 } else { 302 - x }
+    let dy = if y > 45 { y - 45 } else { 45 - y }
+    let d = dx * dx + dy * dy
+    let c = if y < 44 { mix(0x151335, 0x984886, y, 44) }
+            else if y < 78 { mix(0x984886, 0xff8767, y - 44, 34) }
+            else { mix(0xff8767, 0xffd485, y - 78, 22) }
+    if d < 4900 { c = mix(c, 0xff925c, (4900 - d) / 3, 4900) }
+    if d <= 529 && (y < 45 || y % 5 > (y - 45) / 10) {
+        return mix(0xfff5ba, 0xff975e, y - 22, 46)
+    }
+    if y < 39 && noise(x, y) % 102 == 1 { return 0xffdcc6 }
+    if y > 30 && y < 72 && noise((x + noise(0, y) % 31) / 31, y) % 19 == 0 {
+        return mix(c, 0xffad98, 1, 3)
+    }
+    if y + noise(x / 6, 8) % 21 > 91 { return 0x87467a }
+    if y + noise(x / 4, 4) % 16 > 96 { return 0x553868 }
+    c
+}
+
+priv fn city(x: u64, y: u64, heights: Vec<u64>) -> u64 {
+    let week = x / 8
+    let col = x % 8
+    let h = heights[week]
+    let seed = noise(week, 17)
+    if y == 100 { return 0x100f27 }
+    if h == 0 || col == 7 { return sky(x, y) }
+    let level = 100 - y
+    if level > h {
+        if col == 3 && seed % 4 == 0 && level <= h + 6 {
+            return if level == h + 6 { 0xff605a } else { 0x312046 }
+        }
+        return sky(x, y)
+    }
+    if level == h { return if seed % 3 == 0 { 0xff9379 } else { 0x4c335d } }
+    if col == 6 { return if week < 38 { 0x804368 } else { 0x312451 } }
+    if col % 2 == 1 && level % 3 == 2 && level > 2 {
+        let lamp = noise(x, level + seed) % 17
+        if lamp < 3 { return if seed % 3 == 0 { 0x82e6ec } else { 0xffcc88 } }
+        if lamp < 6 { return 0xe8757b }
+        if lamp < 10 { return 0x584878 }
+    }
+    mix(0x100e25, if seed % 2 == 0 { 0x382557 } else { 0x231e44 }, level, h)
+}
+
+priv fn pixel(x: u64, y: u64, heights: Vec<u64>) -> u64 {
+    if y <= 100 { return city(x, y, heights) }
+    let depth = y - 100
+    let ripple = noise(x / 4, y)
+    let offset = (x + 416 + ripple % 9) - 4
+    let sample = city(offset % 416, 100 - depth * 2 - ripple % 10, heights)
+    mix(0x151331, sample, (36 - depth) * (1 + ripple % 5), 195)
+}
+
+priv fn paint(color: u64, ppm: bool, mut out: std.bytes.Bytes) {
+    let r = color / 65536
+    let g = color / 256 % 256
+    let b = color % 256
+    if ppm {
+        out.push_byte(r.to_u8())
+        out.push_byte(g.to_u8())
+        out.push_byte(b.to_u8())
+    } else {
+        out.push_u64(r)
+        out.push_byte(59)
+        out.push_u64(g)
+        out.push_byte(59)
+        out.push_u64(b)
+        out.push_byte('m')
+    }
+}
+
+priv fn render(weeks: Vec<u64>, ppm: bool, mut out: std.bytes.Bytes) {
+    let peak: u64 = 1
+    for count in weeks { if count > peak { peak = count } }
+    let heights: Vec<u64> = []
+    for count in weeks { heights.push(if count == 0 { 0 } else { 5 + count * 71 / peak }) }
+    if ppm { out.push_str("P6\n416 136\n255\n") }
+    let step = if ppm { 1u64 } else { 4u64 }
+    let y: u64 = 0
+    while y < 136 {
+        let x: u64 = if ppm { 0 } else { 3 }
+        while x < 416 {
+            if !ppm { out.push_str("\x1b[38;2;") }
+            paint(pixel(x, y, heights), ppm, mut out)
+            if !ppm {
+                out.push_str("\x1b[48;2;")
+                paint(pixel(x, y + 2, heights), ppm, mut out)
+                out.push_str("▀")
+            }
+            x += step
+        }
+        if !ppm { out.push_str("\x1b[0m\n") }
+        y += step
+    }
+}
+test "weeks include their start and exclude their end" {
+    let weeks: Vec<u64> = []
+    for i in 0..52 { weeks.push(0) }
+    let end: u64 = 1797811200
+    record(mut weeks, end, end)
+    record(mut weeks, end, end - 604800)
+    record(mut weeks, end, end - 604801)
+    record(mut weeks, end, end - 52 * 604800)
+    record(mut weeks, end, end - 52 * 604800 - 1)
+    assert weeks[0] == 1
+    assert weeks[50] == 1
+    assert weeks[51] == 1
+}

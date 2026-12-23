@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C
+git log --format=%ct HEAD | "$(dirname "$0")/dusk" "${DUSK_END:-$(date +%s)}" "$@"
