@@ -2,6 +2,10 @@
 
 Turn 52 weeks of Git history into a pixel skyline. Each foreground tower is a week, oldest on the left. Zero commits leave a gap. Active weeks get a five-pixel base plus up to 71 pixels in proportion to the busiest week in that repo. The distant buildings and water are scenery.
 
+![React, Bun and OpenCode skylines from the same 52 weeks](examples/git-dusk.png)
+
+[Weekly counts and pinned revisions](examples/weeks.json) cover December 22, 2025 through December 20, 2026 UTC. These are commit counts, which depend on merge and squash practices. Colors are a palette choice.
+
 ## Run
 
 Build with [Blood](https://blood-lang.org/) 0.0.19 and put this directory on your PATH.
@@ -23,3 +27,15 @@ The wrapper streams committer timestamps from `git log --format=%ct HEAD`, inclu
 Run `blood check && blood lint && blood test` and build as above. Run `python3 verify.py` to check the histogram against an independent implementation, exercise malformed input, and compare every ANSI color with the corresponding image pixel for all three palettes. Try `git dusk --ansi lagoon` or `git dusk --ppm ember > sunset.ppm`.
 
 [Local results](examples/benchmark.txt) are medians of 31 fresh processes per case on Linux x86-64, Intel i9-9900K. Run `python3 verify.py --bench` to reproduce with deterministic synthetic input. Times include process startup, piped input and output capture. They exclude Git traversal and terminal display. This is a standalone renderer with no upstream compatibility suite or speed comparison.
+
+## Recreate the poster
+
+Build the binary first. Put clones of [React](https://github.com/facebook/react), [Bun](https://github.com/oven-sh/bun) and [OpenCode](https://github.com/anomalyco/opencode) in a common folder under the names `react`, `bun` and `opencode`. Each needs the pinned revision and its history for the interval. From this project run the following with Node.js and npm.
+
+```sh
+cd examples
+npm install --no-save --package-lock=false @napi-rs/canvas@1.2.1 @fontsource/space-grotesk@5.3.1 @fontsource/ibm-plex-mono@5.3.2
+node poster.cjs /path/to/clones
+```
+
+The script verifies the weekly counts before laying out the three Blood renders and adding labels. Inspired by [Jayan Ratna’s terminal pixel art demo](https://x.com/jayanratna/status/2135615590132060389).
